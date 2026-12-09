@@ -29,7 +29,18 @@ def report(turns, budget_ms=800):
     #   turn's total_ms. Return a dict with "turns": the turns as they are,
     #   "median_ms": nearest_rank(totals, 0.5), "p95_ms": nearest_rank(totals, 0.95), "budget_ms": budget_ms,
     #   and "barge_ins": [{"n": ..., "stop_ms": ...}] for every turn that has a stop_ms.
-    return {"turns": turns}
+    totals = [turn["total_ms"] for turn in turns]
+    return {
+        "turns": turns,
+        "median_ms": nearest_rank(totals, 0.5),
+        "p95_ms": nearest_rank(totals, 0.95),
+        "budget_ms": budget_ms,
+        "barge_ins": [
+            {"n": turn["n"], "stop_ms": turn["stop_ms"]}
+            for turn in turns
+            if "stop_ms" in turn
+        ],
+    }
 
 
 def report_from_file(path="logs/voice.jsonl", budget_ms=800):
