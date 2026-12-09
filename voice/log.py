@@ -12,7 +12,13 @@ def turn_line(n, times, stop_ms=None):
     # TODO 5 (s6-w23-d1, fill "time-each"): start with {"n": n}. For every name in HELPERS, add
     #   round(times[name]). Then total_ms is the sum of those rounded helpers, worked out, never typed.
     #   Add "stop_ms" (rounded) only when stop_ms is not None.
-    return {"n": n}
+    line = {"n": n}
+    for name in HELPERS:
+        line[name] = round(times[name])
+    line["total_ms"] = sum(line[name] for name in HELPERS)
+    if stop_ms is not None:
+        line["stop_ms"] = round(stop_ms)
+    return line
 
 
 def append_turn(path, line):
