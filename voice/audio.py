@@ -1,17 +1,11 @@
-"""The real microphone, detector, ear and voice. Nothing here is a TODO: it is the code from the cards,
-ready to run. The tests never import it, so they run on GitHub with no sound card and no models.
+"""The real microphone, Silero detector, Whisper ear, and Piper voice."""
+import os
 
-Install these on your laptop only (the setup guide has the details, including PortAudio on Linux):
-    python -m pip install -r requirements-voice.txt
-    python -m piper.download_voices en_US-lessac-medium      (the voice, once, into this folder)
-Speech to text downloads its model by itself the first time.
-Checked 16 Nov 2026 against sounddevice 0.5.6, webrtcvad-wheels 2.0.14.post1, faster-whisper 1.2.1, piper-tts 1.8.0.
-"""
-RATE, FRAME, FRAME_MS = 16000, 320, 20        # 320 samples at 16 kHz = 20 ms
+RATE, FRAME, FRAME_MS = 16000, 512, 32        # Silero accepts 512 samples (32 ms) at 16 kHz
 
 
 def mic_frames():
-    """The microphone, as 20 ms frames of 16-bit mono audio (640 bytes each). s6-w23-d1, note "Hear and speak in code"."""
+    """The microphone, as 32 ms frames of 16-bit mono audio (1024 bytes each)."""
     import sounddevice as sd
     with sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME) as mic:
         while True:
@@ -20,9 +14,9 @@ def mic_frames():
 
 
 def play(pcm, rate, stop):
-    """Play 16-bit mono audio in 100 ms pieces, checking stop before each. False when stop cut it off."""
+    """Play 16-bit mono audio in 50 ms pieces, checking stop before each. False when stop cut it off."""
     import sounddevice as sd
-    piece = rate // 10 * 2                    # 100 ms of 16-bit audio, in bytes
+    piece = rate // 20 * 2                    # 50 ms of 16-bit audio, in bytes
     with sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16") as out:
         for i in range(0, len(pcm), piece):
             if stop.is_set():
@@ -32,18 +26,29 @@ def play(pcm, rate, stop):
     return True
 
 
-def make_detector(mode=2):
-    """WebRTC's voice detector: hears(frame) is True for a voice. s6-w23-d2, note "A real voice detector"."""
-    import webrtcvad
-    vad = webrtcvad.Vad(mode)                 # 0 lets most sounds count as speech, 3 is the strictest
-    return lambda frame: vad.is_speech(frame, RATE)
+def make_detector():
+    """Silero VAD: hears(frame) is True for a voice in a 20 ms input frame."""
+    import numpy as np
+    import torch
+    from silero_vad import load_silero_vad
+
+    torch.set_num_threads(1)
+    vad = load_silero_vad()
+
+    def hears(frame):
+        samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32) / 32768.0
+        with torch.inference_mode():
+            return vad(torch.from_numpy(samples), RATE).item() >= 0.5
+
+    return hears
 
 
-def make_ear(size="base.en"):
+def make_ear(size=None):
     """Speech to text on the laptop's main chip. s6-w23-d1, note "A free ear and a free voice"."""
     import numpy as np
     from faster_whisper import WhisperModel
-    ear = WhisperModel(size, device="cpu", compute_type="int8")
+    size = size or os.environ.get("FRIDAY_STT_MODEL", "base.en")
+    ear = WhisperModel(size, device="cpu", compute_type="int8", download_root="models/whisper")
 
     def transcribe(pcm):
         audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
@@ -52,7 +57,7 @@ def make_ear(size="base.en"):
     return transcribe
 
 
-def make_voice(path="en_US-lessac-medium.onnx"):
+def make_voice(path="models/piper/en_US-lessac-medium.onnx"):
     """A small local voice: synth(phrase) gives (pcm, rate) chunks, about a sentence each."""
     from piper import PiperVoice
     voice = PiperVoice.load(path)

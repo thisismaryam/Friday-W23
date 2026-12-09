@@ -7,6 +7,7 @@ This file joins the pieces and is ready to run once the TODOs in voice/ are fill
 which are left) and your laptop has the voice packages (see README.md). hear_turn() and answer() take
 every helper as an argument, so tests/test_loop.py runs a whole turn with pretend ones.
 """
+import math
 import threading
 import time
 
@@ -15,8 +16,8 @@ from voice.speaker import listen_for_barge_in, speak_answer
 from voice.turns import may_answer
 
 LOG = "logs/voice.jsonl"
-FRAME_MS = 20
-WAIT_MS = 300                                  # your PLAN.md's quiet wait before the words decide
+FRAME_MS = 20                                  # default for synthetic/test frames
+WAIT_MS = 300                                  # quiet wait before the words decide
 SYSTEM = {"role": "system", "content": "You are FRIDAY. Reply in 1–2 short spoken sentences. Use no markdown or lists."}
 
 
@@ -24,27 +25,27 @@ def ms_since(t0):
     return (time.perf_counter() - t0) * 1000
 
 
-def hear_turn(mic, hears, transcribe):
+def hear_turn(mic, hears, transcribe, frame_ms=FRAME_MS):
     """Listen until may_answer() says the turn is over. Returns (text, done_ms, stt_ms)."""
     turn, quiet_ms, text, stt_ms = [], 0, "", 0.0
     for frame in mic:
         voice = hears(frame)
         if voice or turn:
             turn.append(frame)                 # keep the turn's audio for speech to text
-        quiet_ms = 0 if voice else quiet_ms + FRAME_MS
+        quiet_ms = 0 if voice else quiet_ms + frame_ms
         if voice:
             text = ""                          # new words: the old transcript is stale
         if turn and quiet_ms >= WAIT_MS:       # quiet enough: now the words decide
             if not text:
                 t0 = time.perf_counter()
                 text = transcribe(b"".join(turn))
-                stt_ms = ms_since(t0)
+                stt_ms += ms_since(t0)
             if may_answer(quiet_ms, text):
                 return text, quiet_ms, stt_ms  # done_ms: the quiet FRIDAY waited through
     return "", 0, 0.0
 
 
-def answer(text, history, mic, hears, ask, synth, play):
+def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
     """Stream FRIDAY's answer out loud while listening for barge-in.
 
     Returns (times, stop_ms): the model's and the voice's times in ms, and stop_ms when you barged in."""
@@ -53,12 +54,10 @@ def answer(text, history, mic, hears, ask, synth, play):
     t_ask = time.perf_counter()
 
     def ear():                                  # the second loop: listen while FRIDAY speaks
-        if listen_for_barge_in(mic, hears, stop, FRAME_MS) is not None:
+        if listen_for_barge_in(mic, hears, stop, frame_ms) is not None:
             heard["at"] = time.perf_counter()
 
     def timed_synth(phrase):
-        if "token" not in first:                # the model's first words: until the first phrase is ready,
-            first["token"] = ms_since(t_ask)    # so the five helpers add up to the real wait
         print("FRIDAY:", phrase, flush=True)
         said.append(phrase)
         t0 = time.perf_counter()
@@ -67,16 +66,23 @@ def answer(text, history, mic, hears, ask, synth, play):
                 first["audio"] = ms_since(t0)   # the voice's first audio
             yield pcm, rate
 
+    def timed_pieces():
+        for piece in ask([SYSTEM] + history):
+            if "token" not in first:
+                first["token"] = ms_since(t_ask)
+            yield piece
+
     listener = threading.Thread(target=ear, daemon=True)
     listener.start()
-    result = speak_answer(ask([SYSTEM] + history), timed_synth, play, stop)
+    result = speak_answer(timed_pieces(), timed_synth, play, stop)
     ended = time.perf_counter()
     stop.set()                                  # FRIDAY is done: the listener stops at its next frame
     listener.join()
     history.append({"role": "assistant", "content": " ".join(said)})
     stop_ms = None
-    if result == "stopped" and "at" in heard:   # 200 ms of your speech to be sure, plus the time to go quiet
-        stop_ms = 200 + (ended - heard["at"]) * 1000
+    if result == "stopped" and "at" in heard:
+        threshold_ms = math.ceil(200 / frame_ms) * frame_ms
+        stop_ms = threshold_ms + (ended - heard["at"]) * 1000
         print("(stopped after", round(stop_ms), "ms)", flush=True)
     times = {"done_ms": 0, "stt_ms": 0, "first_token_ms": first.get("token", 0),
              "first_audio_ms": first.get("audio", 0), "network_ms": 0}   # a local model: no network
@@ -91,13 +97,13 @@ def main():
     history, n = [], len(read_turns(LOG))
     print("FRIDAY is listening. Wear headphones. Ctrl+C stops.", flush=True)
     while True:
-        text, done_ms, stt_ms = hear_turn(mic, hears, transcribe)
+        text, done_ms, stt_ms = hear_turn(mic, hears, transcribe, audio.FRAME_MS)
         if not text:
             continue
         print("You:", text, flush=True)
         n += 1
         # every helper timed with time.perf_counter(), as in s6-w23-d1's fill "time-each"
-        times, stop_ms = answer(text, history, mic, hears, model_pieces, synth, audio.play)
+        times, stop_ms = answer(text, history, mic, hears, model_pieces, synth, audio.play, audio.FRAME_MS)
         times.update(done_ms=done_ms, stt_ms=stt_ms)
         append_turn(LOG, turn_line(n, times, stop_ms))
 

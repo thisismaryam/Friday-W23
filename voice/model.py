@@ -6,16 +6,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# TODO 10 (s6-w20-d1 "local-address", and s6-w23-d1 note "Stream the model, speak in phrases"): point these
-#   at your own FRIDAY brain. Week 20's runner on your laptop answers at http://localhost:11434/v1. A free
-#   cloud model needs its own base URL and model name, and a key read from the environment, never typed here.
-#   The tests don't check this: talk to FRIDAY to see it work.
+# Set FRIDAY_BASE_URL and FRIDAY_MODEL in .env to switch compatible providers, such as Ollama.
 BASE_URL = os.environ.get("FRIDAY_BASE_URL", "https://api.groq.com/openai/v1")
-# A model that answers at once, with no hidden thinking first (s6-w23-d1 note "Stream the model, speak in phrases").
-# Week 20's "qwen3:4b-instruct" (Qwen3-4B-Instruct-2507, about 2.5 GB) never thinks, so the voice reuses it:
-#   ollama pull qwen3:4b-instruct   (only if it isn't on this laptop yet)
-# A thinking build such as "qwen3:4b" always thinks before its first word, which adds seconds to
-# first_token_ms and puts the 800 ms median out of reach.
 MODEL = os.environ.get("FRIDAY_MODEL", "openai/gpt-oss-120b")
 # Using a model that can switch thinking off (Ollama's qwen3:8b, for one)? Set FRIDAY_REASONING_EFFORT=none and the
 # request asks for no thinking. Left empty, the request doesn't send the field, which some cloud models refuse.

@@ -9,9 +9,6 @@ HELPERS = ["done_ms", "stt_ms", "first_token_ms", "first_audio_ms", "network_ms"
 def turn_line(n, times, stop_ms=None):
     """One turn as a dict: {"n": n, every helper in whole ms, "total_ms": their sum}, plus "stop_ms" when
     barge-in stopped FRIDAY during this turn. times holds each helper's time, perhaps with decimals."""
-    # TODO 5 (s6-w23-d1, fill "time-each"): start with {"n": n}. For every name in HELPERS, add
-    #   round(times[name]). Then total_ms is the sum of those rounded helpers, worked out, never typed.
-    #   Add "stop_ms" (rounded) only when stop_ms is not None.
     line = {"n": n}
     for name in HELPERS:
         line[name] = round(times[name])
