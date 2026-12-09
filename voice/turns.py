@@ -42,7 +42,7 @@ def barge_in(frames, frame_ms=20, min_speech_ms=200):
     for i, voice in enumerate(frames):
         # TODO 3 (s6-w23-d2, spot "cough-cutoff"): a quiet frame must set run back to 0, or short
         #   coughs spread over a long answer add up to "200 ms of speech" and cut FRIDAY off.
-        run = run + 1 if voice else run
+        run = run + 1 if voice else 0
         if run >= need:
             return i
     return None
