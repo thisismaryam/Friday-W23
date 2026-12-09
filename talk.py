@@ -1,0 +1,106 @@
+"""Talk to FRIDAY out loud:   python talk.py      (on a Mac or Linux: python3 talk.py)
+
+Wear headphones: on laptop speakers the microphone hears FRIDAY's own voice and it interrupts itself.
+Press Ctrl+C to stop. Every turn adds one line to logs/voice.jsonl; commit that file for the report.
+
+This file joins the pieces and is ready to run once the TODOs in voice/ are filled in (the tests show
+which are left) and your laptop has the voice packages (see README.md). hear_turn() and answer() take
+every helper as an argument, so tests/test_loop.py runs a whole turn with pretend ones.
+"""
+import threading
+import time
+
+from voice.log import append_turn, read_turns, turn_line
+from voice.speaker import listen_for_barge_in, speak_answer
+from voice.turns import may_answer
+
+LOG = "logs/voice.jsonl"
+FRAME_MS = 20
+WAIT_MS = 300                                  # your PLAN.md's quiet wait before the words decide
+SYSTEM = {"role": "system", "content": "You are FRIDAY, speaking out loud. Answer in one to three short sentences."}
+
+
+def ms_since(t0):
+    return (time.perf_counter() - t0) * 1000
+
+
+def hear_turn(mic, hears, transcribe):
+    """Listen until may_answer() says the turn is over. Returns (text, done_ms, stt_ms)."""
+    turn, quiet_ms, text, stt_ms = [], 0, "", 0.0
+    for frame in mic:
+        voice = hears(frame)
+        if voice or turn:
+            turn.append(frame)                 # keep the turn's audio for speech to text
+        quiet_ms = 0 if voice else quiet_ms + FRAME_MS
+        if voice:
+            text = ""                          # new words: the old transcript is stale
+        if turn and quiet_ms >= WAIT_MS:       # quiet enough: now the words decide
+            if not text:
+                t0 = time.perf_counter()
+                text = transcribe(b"".join(turn))
+                stt_ms = ms_since(t0)
+            if may_answer(quiet_ms, text):
+                return text, quiet_ms, stt_ms  # done_ms: the quiet FRIDAY waited through
+    return "", 0, 0.0
+
+
+def answer(text, history, mic, hears, ask, synth, play):
+    """Stream FRIDAY's answer out loud while listening for barge-in.
+
+    Returns (times, stop_ms): the model's and the voice's times in ms, and stop_ms when you barged in."""
+    history.append({"role": "user", "content": text})
+    stop, heard, first, said = threading.Event(), {}, {}, []
+    t_ask = time.perf_counter()
+
+    def ear():                                  # the second loop: listen while FRIDAY speaks
+        if listen_for_barge_in(mic, hears, stop, FRAME_MS) is not None:
+            heard["at"] = time.perf_counter()
+
+    def timed_synth(phrase):
+        if "token" not in first:                # the model's first words: until the first phrase is ready,
+            first["token"] = ms_since(t_ask)    # so the five helpers add up to the real wait
+        print("FRIDAY:", phrase, flush=True)
+        said.append(phrase)
+        t0 = time.perf_counter()
+        for pcm, rate in synth(phrase):
+            if "audio" not in first:
+                first["audio"] = ms_since(t0)   # the voice's first audio
+            yield pcm, rate
+
+    listener = threading.Thread(target=ear, daemon=True)
+    listener.start()
+    result = speak_answer(ask([SYSTEM] + history), timed_synth, play, stop)
+    ended = time.perf_counter()
+    stop.set()                                  # FRIDAY is done: the listener stops at its next frame
+    listener.join()
+    history.append({"role": "assistant", "content": " ".join(said)})
+    stop_ms = None
+    if result == "stopped" and "at" in heard:   # 200 ms of your speech to be sure, plus the time to go quiet
+        stop_ms = 200 + (ended - heard["at"]) * 1000
+        print("(stopped after", round(stop_ms), "ms)", flush=True)
+    times = {"done_ms": 0, "stt_ms": 0, "first_token_ms": first.get("token", 0),
+             "first_audio_ms": first.get("audio", 0), "network_ms": 0}   # a local model: no network
+    return times, stop_ms
+
+
+def main():
+    from voice import audio
+    from voice.model import model_pieces
+    mic, hears = audio.mic_frames(), audio.make_detector()
+    transcribe, synth = audio.make_ear(), audio.make_voice()
+    history, n = [], len(read_turns(LOG))
+    print("FRIDAY is listening. Wear headphones. Ctrl+C stops.", flush=True)
+    while True:
+        text, done_ms, stt_ms = hear_turn(mic, hears, transcribe)
+        if not text:
+            continue
+        print("You:", text, flush=True)
+        n += 1
+        # every helper timed with time.perf_counter(), as in s6-w23-d1's fill "time-each"
+        times, stop_ms = answer(text, history, mic, hears, model_pieces, synth, audio.play)
+        times.update(done_ms=done_ms, stt_ms=stt_ms)
+        append_turn(LOG, turn_line(n, times, stop_ms))
+
+
+if __name__ == "__main__":
+    main()
