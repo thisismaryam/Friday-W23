@@ -1,4 +1,6 @@
 """Speak and listen at the same time. The speaker and the listener share one threading.Event, stop."""
+import math
+
 from voice.phrases import phrases
 
 
@@ -35,7 +37,13 @@ def listen_for_barge_in(frames, hears, stop, frame_ms=20, min_speech_ms=200):
     #   Count voice frames in a row (a quiet frame resets the count to 0). When the count reaches
     #   math.ceil(min_speech_ms / frame_ms) frames (add import math at the top), call stop.set() and return
     #   that frame's index.
+    need = math.ceil(min_speech_ms / frame_ms)
+    run = 0
     for i, frame in enumerate(frames):
         if stop.is_set():
             return None
+        run = run + 1 if hears(frame) else 0
+        if run >= need:
+            stop.set()
+            return i
     return None
