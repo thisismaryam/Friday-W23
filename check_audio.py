@@ -1,7 +1,7 @@
 """List audio devices and record a three-second microphone test to mic-test.wav."""
 from array import array
 import wave
-
+import math
 import sounddevice as sd
 
 RATE = 16000
@@ -26,7 +26,8 @@ def main():
             default.append("default speaker")
         print(f"{index}: {device['name']} ({', '.join(labels + default)})")
 
-    print(f"\nRecording {DURATION_SECONDS} seconds from the default microphone...")
+    print(
+        f"\nRecording {DURATION_SECONDS} seconds from the default microphone...")
     chunks = []
     target_bytes = DURATION_SECONDS * RATE * 2
     recorded_bytes = 0
@@ -47,14 +48,16 @@ def main():
     audio = b"".join(chunks)[:target_bytes]
     samples = array("h")
     samples.frombytes(audio)
-    rms = math.sqrt(sum(sample * sample for sample in samples) / max(1, len(samples)))
+    rms = math.sqrt(
+        sum(sample * sample for sample in samples) / max(1, len(samples)))
 
     with wave.open("mic-test.wav", "wb") as recording:
         recording.setnchannels(1)
         recording.setsampwidth(2)
         recording.setframerate(RATE)
         recording.writeframes(audio)
-    print(f"Recorded mic-test.wav (3 seconds, 16 kHz mono); input RMS: {rms:.1f}.")
+    print(
+        f"Recorded mic-test.wav (3 seconds, 16 kHz mono); input RMS: {rms:.1f}.")
     if rms < 20:
         print("Warning: the recording is nearly silent; check the selected microphone and its input level.")
 
