@@ -28,7 +28,11 @@ def may_answer(quiet_ms, last_words, wait_ms=300, backstop_ms=1500):
     #   First the backstop: quiet_ms >= backstop_ms means yes, whatever the words.
     #   Then too soon: quiet_ms < wait_ms means no.
     #   Otherwise the words decide: sounds_finished(last_words).
-    return quiet_ms >= wait_ms
+    if quiet_ms >= backstop_ms:
+        return True
+    if quiet_ms < wait_ms:
+        return False
+    return sounds_finished(last_words)
 
 
 def barge_in(frames, frame_ms=20, min_speech_ms=200):
