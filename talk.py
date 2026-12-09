@@ -17,7 +17,7 @@ from voice.turns import may_answer
 LOG = "logs/voice.jsonl"
 FRAME_MS = 20
 WAIT_MS = 300                                  # your PLAN.md's quiet wait before the words decide
-SYSTEM = {"role": "system", "content": "You are FRIDAY, speaking out loud. Answer in one to three short sentences."}
+SYSTEM = {"role": "system", "content": "You are FRIDAY. Reply in 1–2 short spoken sentences. Use no markdown or lists."}
 
 
 def ms_since(t0):
