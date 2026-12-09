@@ -13,8 +13,14 @@ def speak_answer(pieces, synth, play, stop):
         #   before each phrase, and after each chunk (play returns False when stop cut it off).
         #   The moment it is set, return "stopped": play nothing more and read no more of pieces,
         #   so the rest of the answer is dropped. Right now FRIDAY talks to the end, whatever you say.
+        if stop.is_set():
+            return "stopped"
         for pcm, rate in synth(phrase):
-            play(pcm, rate, stop)
+            if stop.is_set():
+                return "stopped"
+            played = play(pcm, rate, stop)
+            if not played or stop.is_set():
+                return "stopped"
     return "done"
 
 
