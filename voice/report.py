@@ -18,7 +18,9 @@ def nearest_rank(values, p):
     # TODO 6 (s6-w23-d1, recall "slow-turn": report the slow end, not just the average; the nearest rank is
     #   week 21's frozen-morning lab): sort the values, then take the item at place math.ceil(len(values) * p) - 1.
     #   With 20 turns the median is the 10th smallest (place 9) and p95 the 19th (place 18). No values: None.
-    return 0
+    if not values:
+        return None
+    return sorted(values)[math.ceil(len(values) * p) - 1]
 
 
 def report(turns, budget_ms=800):
