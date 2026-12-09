@@ -9,4 +9,14 @@ def phrases(pieces, max_words=12):
     #   When the buffer (with spaces stripped from its end) ends with one of ENDS, or holds max_words words
     #   or more, yield it stripped and start a new, empty buffer. After the loop, yield whatever is left,
     #   unless it is only spaces. Right now FRIDAY waits for the whole answer: no streaming at all.
-    yield "".join(pieces).strip()
+    buffer = ""
+    for piece in pieces:
+        buffer += piece
+        if buffer.rstrip().endswith(ENDS) or len(buffer.split()) >= max_words:
+            phrase = buffer.strip()
+            if phrase:
+                yield phrase
+            buffer = ""
+    phrase = buffer.strip()
+    if phrase:
+        yield phrase
