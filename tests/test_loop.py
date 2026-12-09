@@ -17,7 +17,14 @@ def test_a_whole_turn():
     history = []
     ask = lambda messages: iter(["Football", " at four", "."])
     assert heard and heard[0] == 45 * 640, f"hear_turn keeps the turn's audio from the first voice frame: got {heard}."
-    times, stop_ms = talk.answer(text, history, mic, hears, ask, lambda p: iter([(p.encode(), 16000)]), lambda pcm, r, s: True)
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        if before_start is not None:
+            before_start()
+        if on_started is not None:
+            on_started()
+        return True
+
+    times, stop_ms = talk.answer(text, history, mic, hears, ask, lambda p: iter([(p.encode(), 16000)]), play)
     line = turn_line(1, dict(times, done_ms=done_ms, stt_ms=stt_ms), stop_ms)
     assert all(k in line for k in HELPERS) and line.get("total_ms") == sum(line[k] for k in HELPERS), f"TODOs 4, 5, 8 and 9: one turn gives one line with every helper and total_ms. Got {line}."
     assert stop_ms is None and history[-1] == {"role": "assistant", "content": "Football at four."}, f"TODOs 4 and 8: FRIDAY said its answer, with nobody interrupting. Got {history[-1]}."
@@ -50,8 +57,12 @@ def test_real_audio_frame_duration_scales_barge_in_timing():
     def synth(phrase):
         yield from [(phrase.encode(), 16000)] * 100
 
-    def play(pcm, rate, stop):
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        if before_start is not None:
+            before_start()
         started.set()
+        if on_started is not None:
+            on_started()
         time.sleep(0.01)
         return not stop.is_set()
 
@@ -67,3 +78,43 @@ def test_real_audio_frame_duration_scales_barge_in_timing():
     )
 
     assert stop_ms is not None and stop_ms >= 224
+
+
+def test_stale_mic_frames_are_discarded_before_barge_in_listener_starts():
+    class BufferedMic:
+        def __init__(self):
+            self.pending = [b"stale"] * 10
+            self.discarded = 0
+            self.playback_started = threading.Event()
+
+        def discard_pending(self):
+            self.discarded += len(self.pending)
+            self.pending.clear()
+
+        def __iter__(self):
+            assert self.playback_started.is_set()
+            while self.pending:
+                yield self.pending.pop(0)
+            yield from [b"quiet"] * 12
+
+    mic = BufferedMic()
+
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        before_start()
+        assert mic.discarded == 10
+        mic.playback_started.set()
+        on_started()
+        time.sleep(0.01)
+        return not stop.is_set()
+
+    _, stop_ms = talk.answer(
+        "answer this",
+        [],
+        mic,
+        lambda frame: frame == b"stale",
+        lambda messages: iter(["An answer."]),
+        lambda phrase: iter([(phrase.encode(), 16000)]),
+        play,
+    )
+
+    assert stop_ms is None

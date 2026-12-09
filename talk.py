@@ -51,6 +51,8 @@ def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
     Returns (times, stop_ms): the model's and the voice's times in ms, and stop_ms when you barged in."""
     history.append({"role": "user", "content": text})
     stop, heard, first, said = threading.Event(), {}, {}, []
+    listener_started = threading.Event()
+    mic_flushed = threading.Event()
     t_ask = time.perf_counter()
 
     def ear():                                  # the second loop: listen while FRIDAY speaks
@@ -72,12 +74,34 @@ def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
                 first["token"] = ms_since(t_ask)
             yield piece
 
+    def discard_stale_audio():
+        if mic_flushed.is_set():
+            return
+        discard_pending = getattr(mic, "discard_pending", None)
+        if discard_pending is not None:
+            discard_pending()
+        mic_flushed.set()
+
+    def start_listener():
+        if not listener_started.is_set():
+            listener_started.set()
+            listener.start()
+
+    def timed_play(pcm, rate, play_stop):
+        return play(
+            pcm,
+            rate,
+            play_stop,
+            before_start=discard_stale_audio,
+            on_started=start_listener,
+        )
+
     listener = threading.Thread(target=ear, daemon=True)
-    listener.start()
-    result = speak_answer(timed_pieces(), timed_synth, play, stop)
+    result = speak_answer(timed_pieces(), timed_synth, timed_play, stop)
     ended = time.perf_counter()
     stop.set()                                  # FRIDAY is done: the listener stops at its next frame
-    listener.join()
+    if listener_started.is_set():
+        listener.join()
     history.append({"role": "assistant", "content": " ".join(said)})
     stop_ms = None
     if result == "stopped" and "at" in heard:
@@ -92,20 +116,21 @@ def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
 def main():
     from voice import audio
     from voice.model import model_pieces
-    mic, hears = audio.mic_frames(), audio.make_detector()
+    hears = audio.make_detector()
     transcribe, synth = audio.make_ear(), audio.make_voice()
     history, n = [], len(read_turns(LOG))
     print("FRIDAY is listening. Wear headphones. Ctrl+C stops.", flush=True)
-    while True:
-        text, done_ms, stt_ms = hear_turn(mic, hears, transcribe, audio.FRAME_MS)
-        if not text:
-            continue
-        print("You:", text, flush=True)
-        n += 1
-        # every helper timed with time.perf_counter(), as in s6-w23-d1's fill "time-each"
-        times, stop_ms = answer(text, history, mic, hears, model_pieces, synth, audio.play, audio.FRAME_MS)
-        times.update(done_ms=done_ms, stt_ms=stt_ms)
-        append_turn(LOG, turn_line(n, times, stop_ms))
+    with audio.mic_frames() as mic:
+        while True:
+            text, done_ms, stt_ms = hear_turn(mic, hears, transcribe, audio.FRAME_MS)
+            if not text:
+                continue
+            print("You:", text, flush=True)
+            n += 1
+            # every helper timed with time.perf_counter(), as in s6-w23-d1's fill "time-each"
+            times, stop_ms = answer(text, history, mic, hears, model_pieces, synth, audio.play, audio.FRAME_MS)
+            times.update(done_ms=done_ms, stt_ms=stt_ms)
+            append_turn(LOG, turn_line(n, times, stop_ms))
 
 
 if __name__ == "__main__":

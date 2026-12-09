@@ -4,25 +4,70 @@ import os
 RATE, FRAME, FRAME_MS = 16000, 512, 32        # Silero accepts 512 samples (32 ms) at 16 kHz
 
 
+class MicFrames:
+    def __init__(self):
+        self.stream = None
+
+    def __enter__(self):
+        import sounddevice as sd
+        self.stream = sd.RawInputStream(
+            samplerate=RATE,
+            channels=1,
+            dtype="int16",
+            blocksize=FRAME,
+        )
+        self.stream.start()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback):
+        if self.stream is not None:
+            self.stream.stop()
+            self.stream.close()
+            self.stream = None
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        if self.stream is None:
+            raise RuntimeError("Microphone stream must be opened with a context manager.")
+        frame, _ = self.stream.read(FRAME)
+        return bytes(frame)
+
+    def discard_pending(self):
+        if self.stream is None:
+            raise RuntimeError("Microphone stream must be opened before discarding buffered frames.")
+        available = self.stream.read_available
+        while available:
+            self.stream.read(min(available, FRAME * 16))
+            available = self.stream.read_available
+
+
 def mic_frames():
-    """The microphone, as 32 ms frames of 16-bit mono audio (1024 bytes each)."""
-    import sounddevice as sd
-    with sd.RawInputStream(samplerate=RATE, channels=1, dtype="int16", blocksize=FRAME) as mic:
-        while True:
-            frame, _ = mic.read(FRAME)        # waits for the next 20 ms
-            yield bytes(frame)
+    """Create the single 32 ms-frame microphone stream used by the turn loop."""
+    return MicFrames()
 
 
-def play(pcm, rate, stop):
-    """Play 16-bit mono audio in 50 ms pieces, checking stop before each. False when stop cut it off."""
+def play(pcm, rate, stop, before_start=None, on_started=None):
+    """Play int16 mono PCM, calling hooks around the first output write."""
     import sounddevice as sd
     piece = rate // 20 * 2                    # 50 ms of 16-bit audio, in bytes
+    prepared = False
+    started = False
     with sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16") as out:
         for i in range(0, len(pcm), piece):
             if stop.is_set():
                 out.abort()                   # drop what is still queued
                 return False
+            if not prepared:
+                if before_start is not None:
+                    before_start()
+                prepared = True
             out.write(pcm[i:i + piece])
+            if not started:
+                if on_started is not None:
+                    on_started()
+                started = True
     return True
 
 
