@@ -10,7 +10,7 @@ Add it to your FRIDAY server (FastAPI) in two lines, and deploy the server with 
 """
 import math
 
-from voice.log import read_turns
+from voice.log import normalize_turn, read_turns
 
 
 def nearest_rank(values, p):
@@ -22,6 +22,7 @@ def nearest_rank(values, p):
 
 def report(turns, budget_ms=800):
     """{"turns", "median_ms", "p95_ms", "budget_ms", "barge_ins"} for a list of logged turns."""
+    turns = [normalize_turn(turn) for turn in turns]
     totals = [turn["total_ms"] for turn in turns]
     return {
         "turns": turns,

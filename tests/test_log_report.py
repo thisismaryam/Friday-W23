@@ -1,5 +1,5 @@
 """The voice log and the report the checker reads: every number worked out from logs/voice.jsonl."""
-from voice.log import append_turn, read_turns, turn_line
+from voice.log import HELPERS, append_turn, read_turns, turn_line
 from voice.report import nearest_rank, report, report_from_file
 
 TIMES = {"done_ms": 300.4, "stt_ms": 118.6, "first_token_ms": 240, "first_audio_ms": 95.2, "network_ms": 0}
@@ -18,9 +18,46 @@ def test_a_barge_in_is_on_its_line():
 
 def test_one_json_line_per_turn(tmp_path):
     log = tmp_path / "logs" / "voice.jsonl"
-    append_turn(str(log), {"n": 1, "total_ms": 700})
-    append_turn(str(log), {"n": 2, "total_ms": 650})
+    append_turn(str(log), turn_line(1, TIMES))
+    append_turn(str(log), turn_line(2, TIMES))
     assert log.read_text().count("\n") == 2 and [t["n"] for t in read_turns(str(log))] == [1, 2]
+
+
+def test_log_and_report_normalize_network_total_and_barge_ins(tmp_path):
+    path = tmp_path / "voice.jsonl"
+    first = {
+        "n": 1,
+        "done_ms": 100,
+        "stt_ms": 200,
+        "first_token_ms": 300,
+        "first_audio_ms": 150,
+        "total_ms": 1,
+        "stop_ms": 225,
+        "unrelated": "discarded",
+    }
+    second = {
+        "n": 2,
+        "done_ms": 150,
+        "stt_ms": 100,
+        "first_token_ms": 100,
+        "first_audio_ms": 100,
+        "network_ms": 25,
+        "total_ms": 999,
+    }
+    append_turn(str(path), first)
+    append_turn(str(path), second)
+
+    required = {"n", *HELPERS, "total_ms"}
+    lines = read_turns(str(path))
+    result = report(lines)
+
+    assert lines[0]["network_ms"] == 0
+    assert lines[0]["total_ms"] == sum(lines[0][name] for name in HELPERS)
+    assert set(lines[0]) == required | {"stop_ms"}
+    assert lines[1]["total_ms"] == sum(lines[1][name] for name in HELPERS)
+    assert set(lines[1]) == required
+    assert result["turns"] == lines
+    assert result["barge_ins"] == [{"n": 1, "stop_ms": 225}]
 
 
 def test_the_slow_end_by_nearest_rank():

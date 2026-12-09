@@ -6,3 +6,6 @@ models/
 *.wav
 *.onnx
 *.onnx.json
+
+.vercel
+.env*

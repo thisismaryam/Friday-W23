@@ -2,6 +2,8 @@
 
 FRIDAY listens through pauses, transcribes speech locally, streams a model reply into short spoken phrases, and stops speaking when sustained speech is heard. The microphone, Silero VAD, Faster-Whisper, and Piper run locally; the default language model is Groq's streaming `openai/gpt-oss-120b`.
 
+barge-in: [add link to your barge-in recording]
+
 ## Project pieces
 
 - `voice/turns.py`: finished-sentence, wait/backstop, and continuous-speech rules
