@@ -7,7 +7,7 @@ barge-in: [add link to your barge-in recording]
 ## Project pieces
 
 * `voice/turns.py`: finished-sentence, wait/backstop, and continuous-speech rules
-* `voice/phrases.py`: splits streamed text into phrases ready for TTS
+* `voice/phrases.py`: splits streamed text into phrases ready for TTS, at `, . ? !` or 12 words; the first phrase may end sooner, after 4 or more words at a natural pause, so FRIDAY starts talking sooner
 * `voice/log.py` and `voice/report.py`: per-turn timings and median/p95 reporting
 * `voice/speaker.py`: speaker output and barge-in listener sharing a stop flag
 * `voice/model.py`: one configurable OpenAI-compatible streaming call

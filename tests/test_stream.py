@@ -14,9 +14,52 @@ def test_phrases_start_before_the_answer_ends():
 
 def test_a_long_phrase_is_cut_and_the_rest_is_kept():
     pieces = [w + " " for w in "one two three four five six seven eight nine ten eleven twelve thirteen".split()]
-    got = list(phrases(pieces, max_words=12))
+    got = list(phrases(pieces, max_words=12, first_words=None))   # the 12-word rule alone
     assert len(got) == 2 and got[0].split()[-1] == "twelve", f"TODO 4 in voice/phrases.py: 12 words with no full stop still make a phrase. Got {got}."
     assert got[-1] == "thirteen", f"TODO 4: whatever is left at the end is said too. Got {got}."
+
+
+
+def test_the_first_phrase_is_short_so_friday_starts_sooner():
+    pieces = ["Try", " to", " keep", " your", " bedroom", " cool", " and", " dark", ",", " and", " skip", " screens", "."]
+    got = list(phrases(pieces))
+    assert got == ["Try to keep your bedroom cool", "and dark,", "and skip screens."], got
+
+
+def test_only_the_first_phrase_is_cut_early():
+    pieces = [w + " " for w in "The capital of Australia is Canberra, and it is a city in the bush with lakes.".split()]
+    got = list(phrases(pieces))
+    assert got == ["The capital of Australia", "is Canberra,", "and it is a city in the bush with lakes."], got
+
+
+def test_the_first_phrase_is_cut_only_at_a_natural_pause():
+    pieces = [w + " " for w in "Pakistan is on Pakistan Standard Time, which is UTC plus five.".split()]
+    assert next(phrases(pieces)) == "Pakistan is on Pakistan Standard Time,", "no natural pause: wait for the comma"
+
+
+def test_the_first_phrase_does_not_stop_on_a_word_that_leads_on():
+    pieces = [w + " " for w in "Bring a coat that is warm and dry.".split()]
+    got = list(phrases(pieces))
+    assert got == ["Bring a coat that is warm", "and dry."], "never stop on 'that', even before 'is'"
+
+
+def test_the_first_phrase_never_splits_a_word_still_streaming():
+    pieces = ["How", " about", " a", " cat", " called", " Wh", "isk", "ers", " or", " Mittens", "?"]
+    got = list(phrases(pieces))
+    assert got == ["How about a cat called Whiskers", "or Mittens?"], got
+    pieces = ["Maybe", " name", " it", " Wh", "isk", "ers", "."]
+    assert list(phrases(pieces)) == ["Maybe name it Whiskers."], "the fourth word was still streaming at the end"
+
+
+def test_the_first_phrase_ends_at_a_colon_or_a_quoted_full_stop():
+    pieces = [w + " " for w in "Try a cat-cow stretch: start on hands and knees.".split()]
+    assert next(phrases(pieces)) == "Try a cat-cow stretch:"
+    pieces = ["You", " say", " “merci", ".”", " If", " you", " want", " more", ","]
+    assert next(phrases(pieces)) == "You say “merci.”"
+
+
+def test_punctuation_still_ends_a_short_first_phrase():
+    assert list(phrases(["Canberra", ".", " It", " is", " a", " planned", " city", "."])) == ["Canberra.", "It is a planned city."]
 
 
 def pretend_answer(n_phrases, read):
