@@ -105,11 +105,11 @@ def test_silero_detector_uses_a_valid_window_for_each_mic_frame(monkeypatch):
 
 
 def test_barge_in_ignores_a_voice_too_quiet_to_be_you():
-    import numpy as np
+    from array import array
     from voice.audio import loudness, make_barge_detector
 
-    quiet = np.full(FRAME, 300, np.int16).tobytes()       # FRIDAY's voice coming back from the speakers
-    loud = np.full(FRAME, 2000, np.int16).tobytes()       # you, talking into the mic
+    quiet = array("h", [300, -300] * (FRAME // 2)).tobytes()    # FRIDAY's voice coming back from the speakers
+    loud = array("h", [2000, -2000] * (FRAME // 2)).tobytes()   # you, talking into the mic
     seen = []
     barge = make_barge_detector(lambda f: seen.append(f) or True, min_rms=600)
 
@@ -119,8 +119,8 @@ def test_barge_in_ignores_a_voice_too_quiet_to_be_you():
 
 
 def test_barge_in_gate_can_be_turned_off(monkeypatch):
-    import numpy as np
+    from array import array
     from voice.audio import make_barge_detector
 
     monkeypatch.setenv("FRIDAY_BARGE_RMS", "0")
-    assert make_barge_detector(lambda f: True)(np.full(FRAME, 1, np.int16).tobytes()) is True
+    assert make_barge_detector(lambda f: True)(array("h", [1] * FRAME).tobytes()) is True

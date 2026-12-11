@@ -1,4 +1,6 @@
 """The real microphone, Silero detector, Whisper ear, and Piper voice."""
+import array
+import math
 import os
 
 RATE, FRAME, FRAME_MS = 16000, 512, 32        # Silero accepts 512 samples (32 ms) at 16 kHz
@@ -90,9 +92,9 @@ def make_detector():
 
 def loudness(frame):
     """Root-mean-square level of one int16 frame (0 for silence, about 32767 at the loudest)."""
-    import numpy as np
-    samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32)
-    return float(np.sqrt((samples * samples).mean())) if samples.size else 0.0
+    samples = array.array("h")                 # int16 in the machine's byte order, as sounddevice gives it
+    samples.frombytes(frame[: len(frame) - len(frame) % 2])
+    return math.sqrt(sum(x * x for x in samples) / len(samples)) if samples else 0.0
 
 
 def make_barge_detector(hears, min_rms=None):
