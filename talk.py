@@ -21,7 +21,7 @@ LOG = "logs/voice.jsonl"
 FRAME_MS = 20                                  # default for synthetic/test frames
 WAIT_MS = 300                                  # quiet wait before the words decide
 EARLY_MS = 64                                  # quiet after which speech to text starts in the background
-SYSTEM = {"role": "system", "content": "You are FRIDAY. Reply in 1–2 short spoken sentences. Use no markdown or lists."}
+SYSTEM = {"role": "system", "content": "You are FRIDAY. Always reply in English only, even if the user's name or words are from another language. Reply in 1–2 short spoken sentences. Use no markdown or lists."}
 
 
 def ms_since(t0):

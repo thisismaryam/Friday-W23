@@ -1,6 +1,6 @@
 # FRIDAY's voice
 
-FRIDAY listens across pauses, transcribes speech, streams model replies into short spoken phrases, and stops speaking when it hears sustained speech. Microphone input, Silero VAD, and Piper run locally. Speech to text runs on Groq Whisper (`FRIDAY_STT=groq`, started during the silence wait; leave it unset to use local Faster-Whisper), and the default language model in `.env.example` is Groq's streaming `allam-2-7b`, chosen for its ~100 ms first token.
+FRIDAY listens across pauses, transcribes speech, streams model replies into short spoken phrases, and stops speaking when it hears sustained speech. Microphone input, Silero VAD, and Piper run locally. Speech to text runs on Groq Whisper (`FRIDAY_STT=groq`, started during the silence wait; leave it unset to use local Faster-Whisper), and the default language model in `.env.example` is Groq's streaming `openai/gpt-oss-20b` at low reasoning effort. (`allam-2-7b` answered about 280 ms sooner but replied in Arabic to greetings such as "Assalamu alaikum", which the English Piper voice cannot read.)
 
 barge-in: [add link to your barge-in recording]
 

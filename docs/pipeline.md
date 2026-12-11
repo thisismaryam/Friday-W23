@@ -4,7 +4,7 @@
 flowchart LR
     Mic[Microphone] --> VAD[Silero VAD]
     VAD --> STT[Speech to text - Groq Whisper, started during the silence wait]
-    STT --> Model[Streaming model - Groq allam-2-7b]
+    STT --> Model[Streaming model - Groq gpt-oss-20b]
     Model --> TTS[Piper text to speech]
     TTS --> Speaker[Speaker]
     VAD -. "200 ms of loud speech: set stop flag" .-> Speaker
