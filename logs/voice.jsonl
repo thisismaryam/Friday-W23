@@ -16,3 +16,25 @@
 {"n": 16, "done_ms": 160, "stt_ms": 150, "first_token_ms": 330, "first_audio_ms": 96, "network_ms": 0, "total_ms": 736}
 {"n": 17, "done_ms": 160, "stt_ms": 629, "first_token_ms": 146, "first_audio_ms": 28, "network_ms": 0, "total_ms": 963}
 {"n": 18, "done_ms": 160, "stt_ms": 175, "first_token_ms": 415, "first_audio_ms": 36, "network_ms": 0, "total_ms": 786}
+{"n": 19, "done_ms": 160, "stt_ms": 76, "first_token_ms": 84, "first_audio_ms": 45, "network_ms": 0, "total_ms": 365}
+{"n": 20, "done_ms": 160, "stt_ms": 84, "first_token_ms": 85, "first_audio_ms": 46, "network_ms": 0, "total_ms": 375}
+{"n": 21, "done_ms": 160, "stt_ms": 66, "first_token_ms": 83, "first_audio_ms": 33, "network_ms": 0, "total_ms": 342, "stop_ms": 241}
+{"n": 22, "done_ms": 160, "stt_ms": 70, "first_token_ms": 86, "first_audio_ms": 33, "network_ms": 0, "total_ms": 349, "stop_ms": 248}
+{"n": 23, "done_ms": 160, "stt_ms": 312, "first_token_ms": 81, "first_audio_ms": 37, "network_ms": 0, "total_ms": 590, "stop_ms": 255}
+{"n": 24, "done_ms": 160, "stt_ms": 302, "first_token_ms": 90, "first_audio_ms": 42, "network_ms": 0, "total_ms": 594, "stop_ms": 242}
+{"n": 25, "done_ms": 160, "stt_ms": 321, "first_token_ms": 100, "first_audio_ms": 54, "network_ms": 0, "total_ms": 635}
+{"n": 26, "done_ms": 160, "stt_ms": 127, "first_token_ms": 92, "first_audio_ms": 60, "network_ms": 0, "total_ms": 439, "stop_ms": 255}
+{"n": 27, "done_ms": 160, "stt_ms": 384, "first_token_ms": 88, "first_audio_ms": 97, "network_ms": 0, "total_ms": 729}
+{"n": 28, "done_ms": 160, "stt_ms": 93, "first_token_ms": 91, "first_audio_ms": 182, "network_ms": 0, "total_ms": 526}
+{"n": 29, "done_ms": 160, "stt_ms": 103, "first_token_ms": 98, "first_audio_ms": 40, "network_ms": 0, "total_ms": 401}
+{"n": 30, "done_ms": 160, "stt_ms": 128, "first_token_ms": 104, "first_audio_ms": 82, "network_ms": 0, "total_ms": 474, "stop_ms": 248}
+{"n": 31, "done_ms": 160, "stt_ms": 391, "first_token_ms": 96, "first_audio_ms": 93, "network_ms": 0, "total_ms": 740}
+{"n": 32, "done_ms": 160, "stt_ms": 119, "first_token_ms": 105, "first_audio_ms": 32, "network_ms": 0, "total_ms": 416}
+{"n": 33, "done_ms": 160, "stt_ms": 419, "first_token_ms": 134, "first_audio_ms": 63, "network_ms": 0, "total_ms": 776}
+{"n": 34, "done_ms": 160, "stt_ms": 100, "first_token_ms": 103, "first_audio_ms": 98, "network_ms": 0, "total_ms": 461}
+{"n": 35, "done_ms": 160, "stt_ms": 96, "first_token_ms": 130, "first_audio_ms": 119, "network_ms": 0, "total_ms": 505, "stop_ms": 245}
+{"n": 36, "done_ms": 160, "stt_ms": 317, "first_token_ms": 112, "first_audio_ms": 31, "network_ms": 0, "total_ms": 620, "stop_ms": 256}
+{"n": 37, "done_ms": 160, "stt_ms": 380, "first_token_ms": 117, "first_audio_ms": 153, "network_ms": 0, "total_ms": 810, "stop_ms": 270}
+{"n": 38, "done_ms": 160, "stt_ms": 346, "first_token_ms": 116, "first_audio_ms": 74, "network_ms": 0, "total_ms": 696}
+{"n": 39, "done_ms": 160, "stt_ms": 110, "first_token_ms": 122, "first_audio_ms": 102, "network_ms": 0, "total_ms": 494}
+{"n": 40, "done_ms": 160, "stt_ms": 84, "first_token_ms": 120, "first_audio_ms": 37, "network_ms": 0, "total_ms": 401}
