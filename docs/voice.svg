@@ -10,11 +10,11 @@
 <line x1="355" y1="92" x2="388" y2="92" stroke="#222" marker-end="url(#a)"/>
 <rect x="390" y="60" width="150" height="64" rx="8" fill="#eef3fb" stroke="#222"/>
 <text x="465" y="88" text-anchor="middle" font-weight="bold">Speech to text</text>
-<text x="465" y="108" text-anchor="middle">Faster-Whisper</text>
+<text x="465" y="108" text-anchor="middle">Groq Whisper</text>
 <line x1="540" y1="92" x2="573" y2="92" stroke="#222" marker-end="url(#a)"/>
 <rect x="575" y="60" width="150" height="64" rx="8" fill="#eef3fb" stroke="#222"/>
 <text x="650" y="88" text-anchor="middle" font-weight="bold">Streaming model</text>
-<text x="650" y="108" text-anchor="middle">Groq</text>
+<text x="650" y="108" text-anchor="middle">Groq allam-2-7b</text>
 <line x1="725" y1="92" x2="758" y2="92" stroke="#222" marker-end="url(#a)"/>
 <rect x="760" y="60" width="150" height="64" rx="8" fill="#eef3fb" stroke="#222"/>
 <text x="835" y="88" text-anchor="middle" font-weight="bold">Text to speech</text>
@@ -23,5 +23,5 @@
 <rect x="945" y="60" width="150" height="64" rx="8" fill="#eef3fb" stroke="#222"/>
 <text x="1020" y="97" text-anchor="middle" font-weight="bold">Speaker</text>
 <path d="M280 124 V180 H1020 V126" fill="none" stroke="#b00020" stroke-width="2" stroke-dasharray="7 5" marker-end="url(#a)"/>
-<text x="650" y="203" text-anchor="middle" fill="#b00020">barge-in: sustained speech sets the stop flag</text>
+<text x="650" y="203" text-anchor="middle" fill="#b00020">barge-in: 200 ms of loud speech sets the stop flag</text>
 <text x="560" y="238" text-anchor="middle">A turn ends on silence plus finished-sounding words, with a silence timer as backstop.</text></svg>

@@ -148,3 +148,59 @@ def test_barge_in_between_phrases_counts_only_detection_time():
     )
 
     assert stop_ms == 200
+
+
+def test_speech_to_text_starts_during_the_wait():
+    voice, quiet = b"v" * 640, b"\0" * 640
+    started = threading.Event()
+    seen = []
+
+    def transcribe(pcm):
+        seen.append(len(pcm))
+        started.set()
+        return "what time is it?"
+
+    def mic():
+        yield from [voice] * 10 + [quiet] * 4
+        assert started.wait(1), "speech to text should already be running before the wait is over"
+        yield from [quiet] * 20
+
+    text, done_ms, _ = talk.hear_turn(mic(), lambda f: f == voice, transcribe, early_ms=64)
+
+    assert text == "what time is it?" and done_ms == 300 and seen == [14 * 640]
+
+
+def test_talking_again_during_the_wait_throws_away_the_early_transcript():
+    voice, quiet = b"v" * 640, b"\0" * 640
+    first_done = threading.Event()
+    calls = []
+
+    def transcribe(pcm):
+        calls.append(len(pcm))
+        if len(calls) == 1:
+            first_done.set()
+            return "what time"
+        return "what time is it?"
+
+    def mic():
+        yield from [voice] * 5 + [quiet] * 4          # a pause: the early transcript starts
+        assert first_done.wait(1)
+        yield from [voice] * 5 + [quiet] * 20         # talking again, then the real end
+
+    text, done_ms, _ = talk.hear_turn(mic(), lambda f: f == voice, transcribe, early_ms=64)
+
+    assert text == "what time is it?" and done_ms == 300 and len(calls) == 2
+
+
+def test_first_audio_counts_the_wait_for_a_whole_phrase():
+    def ask(messages):
+        yield "Hello"
+        time.sleep(0.1)                               # the rest of the phrase comes 100 ms later
+        yield ", there."
+
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        return True
+
+    times, _ = talk.answer("hi", [], iter([]), lambda f: False, ask, lambda p: iter([(p.encode(), 16000)]), play)
+
+    assert times["first_audio_ms"] >= 100, f"waiting for the phrase must be counted: {times}"

@@ -88,6 +88,28 @@ def make_detector():
     return hears
 
 
+def loudness(frame):
+    """Root-mean-square level of one int16 frame (0 for silence, about 32767 at the loudest)."""
+    import numpy as np
+    samples = np.frombuffer(frame, dtype=np.int16).astype(np.float32)
+    return float(np.sqrt((samples * samples).mean())) if samples.size else 0.0
+
+
+def make_barge_detector(hears, min_rms=None):
+    """hears() for barge-in only: a voice that is also loud enough to be you, not FRIDAY in the speakers.
+
+    Without headphones the mic picks up FRIDAY's own voice and Silero calls it speech. Measured on this
+    laptop: FRIDAY's echo peaked at RMS 386-468, a voice into the mic reached 775-2100. FRIDAY_BARGE_RMS sets
+    the gate (0 turns it off, for headphones)."""
+    gate = float(os.environ.get("FRIDAY_BARGE_RMS", "600") if min_rms is None else min_rms)
+
+    def barge_hears(frame):
+        voice = hears(frame)                   # always run Silero, so its state follows the audio
+        return voice and loudness(frame) >= gate
+
+    return barge_hears
+
+
 def make_ear(size=None):
     """Speech to text on the laptop's main chip. s6-w23-d1, note "A free ear and a free voice"."""
     import numpy as np
