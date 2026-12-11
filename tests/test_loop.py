@@ -80,52 +80,72 @@ def test_real_audio_frame_duration_scales_barge_in_timing():
     assert stop_ms is not None and stop_ms >= 224
 
 
-def test_stale_mic_frames_are_discarded_before_barge_in_listener_starts():
-    class BufferedMic:
-        def __init__(self):
-            self.pending = [b"stale"] * 10
-            self.discarded = 0
-            self.playback_started = threading.Event()
+def test_talking_on_before_friday_speaks_is_not_a_barge_in():
+    """You paused, FRIDAY thought you were done, then you went on: FRIDAY says nothing and your turn goes on."""
+    played, history, resumed = [], [], []
 
-        def discard_pending(self):
-            self.discarded += len(self.pending)
-            self.pending.clear()
+    def ask(messages):
+        time.sleep(0.2)                              # the model is still thinking while you go on talking
+        yield "An answer."
 
-        def __iter__(self):
-            assert self.playback_started.is_set()
-            while self.pending:
-                yield self.pending.pop(0)
-            yield from [b"quiet"] * 12
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        played.append(pcm)
+        return True
 
-    mic = BufferedMic()
+    times, stop_ms = talk.answer(
+        "book the cinema", history, iter([b"voice"] * 8 + [b"quiet"] * 50), lambda f: f == b"voice",
+        ask, lambda p: iter([(p.encode(), 16000)]), play, resumed=resumed,
+    )
+
+    assert played == [] and stop_ms is None and times == {}, "FRIDAY must not make a sound, and this is no barge-in"
+    assert history == [], "the answer FRIDAY never said is not part of the conversation"
+    assert resumed[:5] == [b"voice"] * 5, f"your words are kept for the rest of the turn: {resumed}"
+
+
+def test_a_short_noise_before_friday_speaks_is_ignored():
+    played, resumed = [], []
+
+    def mic():
+        yield from [b"voice", b"quiet"] * 4               # clicks, never 100 ms of voice in a row
+        while True:
+            time.sleep(0.002)
+            yield b"quiet"
+
+    def ask(messages):
+        time.sleep(0.1)
+        yield "An answer."
 
     def play(pcm, rate, stop, before_start=None, on_started=None):
         before_start()
-        assert mic.discarded == 10
-        mic.playback_started.set()
-        on_started()
-        time.sleep(0.01)
-        return not stop.is_set()
+        played.append(pcm)
+        return True
 
-    _, stop_ms = talk.answer(
-        "answer this",
-        [],
-        mic,
-        lambda frame: frame == b"stale",
-        lambda messages: iter(["An answer."]),
-        lambda phrase: iter([(phrase.encode(), 16000)]),
-        play,
-    )
+    times, stop_ms = talk.answer("go", [], mic(), lambda f: f == b"voice", ask,
+                                 lambda p: iter([(p.encode(), 16000)]), play, resumed=resumed)
 
-    assert stop_ms is None
+    assert played == [b"An answer."] and stop_ms is None and resumed == []
+
+
+def test_a_turn_you_went_on_with_keeps_its_first_words():
+    voice, quiet = b"v" * 640, b"\0" * 640
+    turn = [voice] * 20 + [quiet] * 15 + [voice] * 5     # what FRIDAY heard before you went on talking
+    got = []
+    mic = iter([voice] * 10 + [quiet] * 20)
+    text, done_ms, _ = talk.hear_turn(mic, lambda f: f == voice, lambda pcm: got.append(len(pcm)) or "book it for seven.",
+                                      turn=turn)
+    assert text == "book it for seven." and done_ms == 300
+    assert got == [(40 + 10 + 15) * 640], "speech to text hears the whole turn, the start included"
 
 
 def test_barge_in_between_phrases_counts_only_detection_time():
     """Nothing is playing while the next phrase is synthesized, so a slow synth must not inflate stop_ms."""
     interrupted = threading.Event()
 
+    playing = threading.Event()
+
     class Mic:
         def __iter__(self):
+            playing.wait(1)                          # you talk over FRIDAY once it has started speaking
             for _ in range(10):
                 yield b"voice"
             interrupted.set()
@@ -139,7 +159,8 @@ def test_barge_in_between_phrases_counts_only_detection_time():
 
     def play(pcm, rate, stop, before_start=None, on_started=None):
         before_start()
-        on_started()
+        playing.set()
+        time.sleep(0.05)                             # the first phrase takes a moment to say
         return True
 
     _, stop_ms = talk.answer(
@@ -204,3 +225,20 @@ def test_first_audio_counts_the_wait_for_a_whole_phrase():
     times, _ = talk.answer("hi", [], iter([]), lambda f: False, ask, lambda p: iter([(p.encode(), 16000)]), play)
 
     assert times["first_audio_ms"] >= 100, f"waiting for the phrase must be counted: {times}"
+
+
+def test_the_last_transcript_never_waits_behind_stale_ones():
+    voice, quiet = b"v" * 640, b"\0" * 640
+    final_len = (5 + 4) * 3 * 640                       # three bursts of words, each followed by a pause
+
+    def transcribe(pcm):
+        if len(pcm) < final_len:
+            time.sleep(0.6)                            # earlier pauses: slow and stale by the time they finish
+            return "stale"
+        return "what time is it?"
+
+    mic = iter(([voice] * 5 + [quiet] * 4) * 2 + [voice] * 5 + [quiet] * 20)
+    text, done_ms, stt_ms = talk.hear_turn(mic, lambda f: f == voice, transcribe, early_ms=64)
+
+    assert text == "what time is it?" and done_ms == 300
+    assert stt_ms < 300, f"the last transcript waited in line behind stale ones: {stt_ms:.0f} ms"

@@ -4,7 +4,7 @@ import threading
 import sys
 import types
 
-from voice.audio import FRAME, RATE, MicFrames, make_detector, play
+from voice.audio import FRAME, PIECE_MS, RATE, MicFrames, make_detector, play
 
 
 def test_microphone_discards_only_frames_already_buffered():
@@ -45,8 +45,9 @@ def test_listener_start_hook_runs_after_audio_output_begins(monkeypatch):
     sounddevice.RawOutputStream = lambda **kwargs: OutputStream()
     monkeypatch.setitem(sys.modules, "sounddevice", sounddevice)
 
+    piece = 16000 * PIECE_MS // 1000 * 2
     play(
-        b"\0" * 1602,
+        b"\0" * (piece + 2),                      # one whole piece and a bit
         16000,
         threading.Event(),
         before_start=lambda: events.append("before"),
@@ -54,6 +55,33 @@ def test_listener_start_hook_runs_after_audio_output_begins(monkeypatch):
     )
 
     assert events == ["before", "write", "started", "write"]
+
+
+
+def test_playback_is_cut_within_10_ms_of_audio(monkeypatch):
+    written, stop = [], threading.Event()
+
+    class OutputStream:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def write(self, pcm):
+            written.append(len(pcm))
+            if len(written) == 3:
+                stop.set()                        # you talk over FRIDAY during the third piece
+
+        def abort(self):
+            written.append("abort")
+
+    sounddevice = types.ModuleType("sounddevice")
+    sounddevice.RawOutputStream = lambda **kwargs: OutputStream()
+    monkeypatch.setitem(sys.modules, "sounddevice", sounddevice)
+
+    assert play(b"\0" * 22050 * 2, 22050, stop) is False
+    assert written == [440, 440, 440, "abort"], "pieces of at most 10 ms (220 samples at 22050 Hz), then stop"
 
 
 class FakeArray(list):

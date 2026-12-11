@@ -4,6 +4,8 @@ import math
 import os
 
 RATE, FRAME, FRAME_MS = 16000, 512, 32        # Silero accepts 512 samples (32 ms) at 16 kHz
+PIECE_MS = 10                                  # playback is written in pieces this long; barge-in can cut
+                                               # after any piece (measured: cut in 20-46 ms, 19-81 ms at 50)
 
 
 class MicFrames:
@@ -53,7 +55,7 @@ def mic_frames():
 def play(pcm, rate, stop, before_start=None, on_started=None):
     """Play int16 mono PCM, calling hooks around the first output write."""
     import sounddevice as sd
-    piece = rate // 20 * 2                    # 50 ms of 16-bit audio, in bytes
+    piece = rate * PIECE_MS // 1000 * 2       # PIECE_MS of 16-bit audio, in bytes: stop is checked after each
     prepared = False
     started = False
     with sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16", latency="low") as out:
@@ -65,6 +67,9 @@ def play(pcm, rate, stop, before_start=None, on_started=None):
                 if before_start is not None:
                     before_start()
                 prepared = True
+                if stop.is_set():             # stopped just before the first sound: say nothing
+                    out.abort()
+                    return False
             out.write(pcm[i:i + piece])
             if not started:
                 if on_started is not None:
