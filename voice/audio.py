@@ -54,7 +54,7 @@ def play(pcm, rate, stop, before_start=None, on_started=None):
     piece = rate // 20 * 2                    # 50 ms of 16-bit audio, in bytes
     prepared = False
     started = False
-    with sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16") as out:
+    with sd.RawOutputStream(samplerate=rate, channels=1, dtype="int16", latency="low") as out:
         for i in range(0, len(pcm), piece):
             if stop.is_set():
                 out.abort()                   # drop what is still queued
@@ -97,7 +97,13 @@ def make_ear(size=None):
 
     def transcribe(pcm):
         audio = np.frombuffer(pcm, np.int16).astype(np.float32) / 32768
-        segments, _ = ear.transcribe(audio, language="en")
+        segments, _ = ear.transcribe(
+            audio,
+            language="en",
+            beam_size=1,                       # the default of 5 is much slower on a laptop CPU
+            without_timestamps=True,
+            condition_on_previous_text=False,
+        )
         return " ".join(s.text.strip() for s in segments)
     return transcribe
 

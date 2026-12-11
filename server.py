@@ -8,11 +8,15 @@ commit the log and deploy this repo to your host from week 8, with this start co
 requirements.txt already lists fastapi and uvicorn, so the host installs them. Or run it on your laptop behind a
 tunnel, as in week 22, and keep the laptop awake while the check runs.
 """
+from pathlib import Path
+
 from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
 
 from voice.report import report_from_file
 
-LOG = "logs/voice.jsonl"
+ROOT = Path(__file__).parent
+LOG = str(ROOT / "logs" / "voice.jsonl")
 app = FastAPI(title="FRIDAY's voice report")
 
 
@@ -24,3 +28,8 @@ def health():
 @app.get("/api/voice/report")
 def voice_report():
     return report_from_file(LOG)
+
+
+@app.get("/.well-known/converge", response_class=PlainTextResponse)
+def converge():
+    return (ROOT / ".converge").read_text(encoding="utf-8-sig").strip().strip('"')

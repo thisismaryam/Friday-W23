@@ -12,6 +12,14 @@ MODEL = os.environ.get("FRIDAY_MODEL", "openai/gpt-oss-120b")
 # Using a model that can switch thinking off (Ollama's qwen3:8b, for one)? Set FRIDAY_REASONING_EFFORT=none and the
 # request asks for no thinking. Left empty, the request doesn't send the field, which some cloud models refuse.
 REASONING_EFFORT = os.environ.get("FRIDAY_REASONING_EFFORT", "")
+_session = None
+
+
+def effort_for(model, reasoning_effort):
+    """gpt-oss thinks at "medium" unless told otherwise, which delays the first word: ask for "low"."""
+    if not reasoning_effort and "gpt-oss" in model:
+        return "low"
+    return reasoning_effort
 
 
 def request_body(messages, model=MODEL, reasoning_effort=REASONING_EFFORT):
@@ -27,9 +35,12 @@ def model_pieces(messages, base_url=BASE_URL, model=MODEL):
     import requests
     key = os.environ.get("GROQ_API_KEY", "")
     headers = {"Authorization": "Bearer " + key} if key else {}
-    body = request_body(messages, model)
+    body = request_body(messages, model, effort_for(model, REASONING_EFFORT))
+    global _session
+    if _session is None:
+        _session = requests.Session()  # reuse the connection: no new TLS handshake on every turn
     try:
-        with requests.post(base_url + "/chat/completions", json=body, headers=headers, stream=True, timeout=30) as r:
+        with _session.post(base_url + "/chat/completions", json=body, headers=headers, stream=True, timeout=30) as r:
             r.raise_for_status()
             for line in r.iter_lines():
                 if line.startswith(b"data: ") and line != b"data: [DONE]":

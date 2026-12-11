@@ -8,6 +8,7 @@ which are left) and your laptop has the voice packages (see README.md). hear_tur
 every helper as an argument, so tests/test_loop.py runs a whole turn with pretend ones.
 """
 import math
+import os
 import threading
 import time
 
@@ -25,7 +26,7 @@ def ms_since(t0):
     return (time.perf_counter() - t0) * 1000
 
 
-def hear_turn(mic, hears, transcribe, frame_ms=FRAME_MS):
+def hear_turn(mic, hears, transcribe, frame_ms=FRAME_MS, wait_ms=WAIT_MS):
     """Listen until may_answer() says the turn is over. Returns (text, done_ms, stt_ms)."""
     turn, quiet_ms, text, stt_ms = [], 0, "", 0.0
     for frame in mic:
@@ -35,12 +36,12 @@ def hear_turn(mic, hears, transcribe, frame_ms=FRAME_MS):
         quiet_ms = 0 if voice else quiet_ms + frame_ms
         if voice:
             text = ""                          # new words: the old transcript is stale
-        if turn and quiet_ms >= WAIT_MS:       # quiet enough: now the words decide
+        if turn and quiet_ms >= wait_ms:       # quiet enough: now the words decide
             if not text:
                 t0 = time.perf_counter()
                 text = transcribe(b"".join(turn))
                 stt_ms += ms_since(t0)
-            if may_answer(quiet_ms, text):
+            if may_answer(quiet_ms, text, wait_ms):
                 return text, quiet_ms, stt_ms  # done_ms: the quiet FRIDAY waited through
     return "", 0, 0.0
 
@@ -88,17 +89,19 @@ def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
             listener.start()
 
     def timed_play(pcm, rate, play_stop):
-        return play(
+        played = play(
             pcm,
             rate,
             play_stop,
             before_start=discard_stale_audio,
             on_started=start_listener,
         )
+        if not played:
+            heard["cut"] = time.perf_counter()  # the sound was cut off here
+        return played
 
     listener = threading.Thread(target=ear, daemon=True)
     result = speak_answer(timed_pieces(), timed_synth, timed_play, stop)
-    ended = time.perf_counter()
     stop.set()                                  # FRIDAY is done: the listener stops at its next frame
     if listener_started.is_set():
         listener.join()
@@ -106,7 +109,8 @@ def answer(text, history, mic, hears, ask, synth, play, frame_ms=FRAME_MS):
     stop_ms = None
     if result == "stopped" and "at" in heard:
         threshold_ms = math.ceil(200 / frame_ms) * frame_ms
-        stop_ms = threshold_ms + (ended - heard["at"]) * 1000
+        # If nothing was playing (FRIDAY was between phrases), it was already quiet: only the detection time counts.
+        stop_ms = threshold_ms + max(0, heard.get("cut", heard["at"]) - heard["at"]) * 1000
         print("(stopped after", round(stop_ms), "ms)", flush=True)
     times = {"done_ms": 0, "stt_ms": 0, "first_token_ms": first.get("token", 0),
              "first_audio_ms": first.get("audio", 0), "network_ms": 0}   # a local model: no network
@@ -118,11 +122,14 @@ def main():
     from voice.model import model_pieces
     hears = audio.make_detector()
     transcribe, synth = audio.make_ear(), audio.make_voice()
+    wait_ms = int(os.environ.get("FRIDAY_WAIT_MS", "200"))   # the 200 ms in docs/latency_budget.md
+    transcribe(bytes(32000))                    # warm up: the first run of each model is much slower
+    list(synth("Ready."))
     history, n = [], len(read_turns(LOG))
     print("FRIDAY is listening. Wear headphones. Ctrl+C stops.", flush=True)
     with audio.mic_frames() as mic:
         while True:
-            text, done_ms, stt_ms = hear_turn(mic, hears, transcribe, audio.FRAME_MS)
+            text, done_ms, stt_ms = hear_turn(mic, hears, transcribe, audio.FRAME_MS, wait_ms)
             if not text:
                 continue
             print("You:", text, flush=True)

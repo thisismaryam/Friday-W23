@@ -35,12 +35,12 @@ def test_model_call_streams_from_the_configured_endpoint(monkeypatch):
             yield b'data: {"choices":[{"delta":{"content":"Hello"}}]}'
             yield b"data: [DONE]"
 
-    def post(url, **kwargs):
+    def post(session, url, **kwargs):
         calls["url"] = url
         calls.update(kwargs)
         return Response()
 
-    monkeypatch.setattr("requests.post", post)
+    monkeypatch.setattr("requests.Session.post", post)
     monkeypatch.setenv("GROQ_API_KEY", "test-token")
 
     assert list(model_pieces(ASK, "https://api.groq.com/openai/v1", "openai/gpt-oss-120b")) == ["Hello"]
@@ -48,3 +48,11 @@ def test_model_call_streams_from_the_configured_endpoint(monkeypatch):
     assert calls["headers"] == {"Authorization": "Bearer test-token"}
     assert calls["stream"] is True
     assert calls["json"]["model"] == "openai/gpt-oss-120b"
+
+
+def test_gpt_oss_defaults_to_low_reasoning():
+    from voice.model import effort_for
+
+    assert effort_for("openai/gpt-oss-120b", "") == "low"
+    assert effort_for("openai/gpt-oss-120b", "high") == "high"
+    assert effort_for("qwen3:8b", "") == ""

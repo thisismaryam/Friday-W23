@@ -118,3 +118,33 @@ def test_stale_mic_frames_are_discarded_before_barge_in_listener_starts():
     )
 
     assert stop_ms is None
+
+
+def test_barge_in_between_phrases_counts_only_detection_time():
+    """Nothing is playing while the next phrase is synthesized, so a slow synth must not inflate stop_ms."""
+    interrupted = threading.Event()
+
+    class Mic:
+        def __iter__(self):
+            for _ in range(10):
+                yield b"voice"
+            interrupted.set()
+            yield b"voice"
+
+    def synth(phrase):
+        if phrase == "Two.":
+            interrupted.wait(1)
+            time.sleep(0.3)
+        yield (phrase.encode(), 16000)
+
+    def play(pcm, rate, stop, before_start=None, on_started=None):
+        before_start()
+        on_started()
+        return True
+
+    _, stop_ms = talk.answer(
+        "go", [], Mic(), lambda frame: True,
+        lambda messages: iter(["One.", " Two."]), synth, play,
+    )
+
+    assert stop_ms == 200
